@@ -14,7 +14,8 @@ const generateMockData = (count: number) => {
     current: (120 + Math.random() * 50).toFixed(0) + 'mA',
     temp: (45 + Math.random() * 10).toFixed(1) + '°C',
     lastMessage: `0x${Math.floor(Math.random() * 65535).toString(16).toUpperCase().padStart(4, '0')}`,
-    uptime: `${Math.floor(Math.random() * 100)}h ${(Math.floor(Math.random() * 60))}m`
+    uptime: `${Math.floor(Math.random() * 100)}h ${(Math.floor(Math.random() * 60))}m`,
+    phaseShift: Math.floor(Math.random() * 361) // 0-360 degrees
   }));
 };
 
@@ -91,6 +92,7 @@ export default function InputBoardData() {
                 <TableRow className="border-border hover:bg-transparent">
                   <TableHead className="font-mono text-primary">DEVICE ID</TableHead>
                   <TableHead className="font-mono text-primary">STATUS</TableHead>
+                  <TableHead className="font-mono text-primary">PHASE (°)</TableHead>
                   <TableHead className="font-mono text-primary">VOLTAGE</TableHead>
                   <TableHead className="font-mono text-primary">CURRENT</TableHead>
                   <TableHead className="font-mono text-primary">TEMP</TableHead>
@@ -112,6 +114,19 @@ export default function InputBoardData() {
                       >
                         {board.status}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <div className="relative w-8 h-8 rounded-full border border-border bg-black/20 flex items-center justify-center">
+                          {/* Radial indicator */}
+                          <div 
+                            className="absolute w-full h-0.5 bg-primary/50 top-1/2 left-1/2 origin-left transition-transform duration-500"
+                            style={{ transform: `rotate(${board.phaseShift}deg)` }} 
+                          />
+                          <div className="w-1 h-1 bg-primary rounded-full z-10" />
+                        </div>
+                        <span className="text-primary font-bold w-12 text-right">{board.phaseShift}°</span>
+                      </div>
                     </TableCell>
                     <TableCell>{board.voltage}</TableCell>
                     <TableCell>{board.current}</TableCell>
