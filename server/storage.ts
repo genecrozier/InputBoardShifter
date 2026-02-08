@@ -1,38 +1,70 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { eq } from "drizzle-orm";
+import { db } from "./db";
+import {
+  boards, settings, statistics,
+  type Board, type InsertBoard,
+  type Settings, type InsertSettings,
+  type Statistics, type InsertStatistics,
+} from "@shared/schema";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getBoards(): Promise<Board[]>;
+  getBoard(id: string): Promise<Board | undefined>;
+  upsertBoard(board: InsertBoard): Promise<Board>;
+  deleteBoard(id: string): Promise<void>;
+
+  getSettings(): Promise<Settings | undefined>;
+  upsertSettings(data: InsertSettings): Promise<Settings>;
+
+  getStatistics(): Promise<Statistics[]>;
+  addStatistic(data: InsertStatistics): Promise<Statistics>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getBoards(): Promise<Board[]> {
+    return db.select().from(boards);
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getBoard(id: string): Promise<Board | undefined> {
+    const [board] = await db.select().from(boards).where(eq(boards.id, id));
+    return board;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async upsertBoard(board: InsertBoard): Promise<Board> {
+    const [result] = await db
+      .insert(boards)
+      .values(board)
+      .onConflictDoUpdate({ target: boards.id, set: board })
+      .returning();
+    return result;
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async deleteBoard(id: string): Promise<void> {
+    await db.delete(boards).where(eq(boards.id, id));
+  }
+
+  async getSettings(): Promise<Settings | undefined> {
+    const [result] = await db.select().from(settings);
+    return result;
+  }
+
+  async upsertSettings(data: InsertSettings): Promise<Settings> {
+    const [result] = await db
+      .insert(settings)
+      .values({ id: "default", ...data })
+      .onConflictDoUpdate({ target: settings.id, set: data })
+      .returning();
+    return result;
+  }
+
+  async getStatistics(): Promise<Statistics[]> {
+    return db.select().from(statistics);
+  }
+
+  async addStatistic(data: InsertStatistics): Promise<Statistics> {
+    const [result] = await db.insert(statistics).values(data).returning();
+    return result;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
