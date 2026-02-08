@@ -2,6 +2,8 @@ import { Layout } from "@/components/layout/Layout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 import { Activity, TrendingUp, AlertTriangle } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import type { Board } from "@shared/schema";
 
 const throughputData = [
   { time: '00:00', rx: 4000, tx: 2400 },
@@ -27,6 +29,24 @@ const errorData = [
 ];
 
 export default function Statistics() {
+  const { data: boards = [] } = useQuery<Board[]>({
+    queryKey: ["/api/boards"],
+    queryFn: async () => {
+      const res = await fetch("/api/boards");
+      if (!res.ok) throw new Error("Failed to fetch boards");
+      return res.json();
+    },
+    refetchInterval: 5000,
+  });
+
+  const activeCount = boards.filter(b => b.status === "ONLINE").length;
+  const avgTemp = boards.length > 0
+    ? (boards.reduce((sum, b) => sum + b.temperature, 0) / boards.length).toFixed(1)
+    : "—";
+  const avgVoltage = boards.length > 0
+    ? (boards.reduce((sum, b) => sum + b.voltage, 0) / boards.length).toFixed(2)
+    : "—";
+
   return (
     <Layout>
       <div className="space-y-6">
@@ -66,7 +86,7 @@ export default function Statistics() {
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.5} />
                     <XAxis dataKey="time" stroke="hsl(var(--muted-foreground))" fontSize={12} />
                     <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                    <Tooltip 
+                    <Tooltip
                       contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', color: 'hsl(var(--foreground))' }}
                       itemStyle={{ color: 'hsl(var(--primary))' }}
                     />
@@ -88,14 +108,14 @@ export default function Statistics() {
             </CardHeader>
             <CardContent>
               <div className="h-[300px] w-full">
-                 <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={errorData} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" opacity={0.5} />
                     <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
                     <YAxis dataKey="id" type="category" stroke="hsl(var(--muted-foreground))" fontSize={12} width={80} />
-                    <Tooltip 
-                       cursor={{fill: 'hsl(var(--accent)/0.1)'}}
-                       contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}
+                    <Tooltip
+                      cursor={{fill: 'hsl(var(--accent)/0.1)'}}
+                      contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}
                     />
                     <Bar dataKey="count" fill="hsl(var(--destructive))" radius={[0, 4, 4, 0]} barSize={32} />
                   </BarChart>
@@ -105,20 +125,27 @@ export default function Statistics() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-           {/* Metric Cards */}
-           <div className="p-4 border border-primary/20 bg-card/20 rounded-lg flex flex-col items-center justify-center gap-2">
-             <span className="text-muted-foreground text-sm font-mono">AVG LATENCY</span>
-             <span className="text-3xl font-bold font-mono text-primary">12ms</span>
-           </div>
-           <div className="p-4 border border-primary/20 bg-card/20 rounded-lg flex flex-col items-center justify-center gap-2">
-             <span className="text-muted-foreground text-sm font-mono">PACKET LOSS</span>
-             <span className="text-3xl font-bold font-mono text-green-500">0.02%</span>
-           </div>
-           <div className="p-4 border border-primary/20 bg-card/20 rounded-lg flex flex-col items-center justify-center gap-2">
-             <span className="text-muted-foreground text-sm font-mono">BUS UTILIZATION</span>
-             <span className="text-3xl font-bold font-mono text-yellow-500">67%</span>
-           </div>
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
+          <div className="p-4 border border-primary/20 bg-card/20 rounded-lg flex flex-col items-center justify-center gap-2">
+            <span className="text-muted-foreground text-sm font-mono">AVG LATENCY</span>
+            <span data-testid="text-avg-latency" className="text-3xl font-bold font-mono text-primary">12ms</span>
+          </div>
+          <div className="p-4 border border-primary/20 bg-card/20 rounded-lg flex flex-col items-center justify-center gap-2">
+            <span className="text-muted-foreground text-sm font-mono">PACKET LOSS</span>
+            <span data-testid="text-packet-loss" className="text-3xl font-bold font-mono text-green-500">0.02%</span>
+          </div>
+          <div className="p-4 border border-primary/20 bg-card/20 rounded-lg flex flex-col items-center justify-center gap-2">
+            <span className="text-muted-foreground text-sm font-mono">ACTIVE / TOTAL</span>
+            <span data-testid="text-active-total" className="text-3xl font-bold font-mono text-primary">{activeCount}/{boards.length}</span>
+          </div>
+          <div className="p-4 border border-primary/20 bg-card/20 rounded-lg flex flex-col items-center justify-center gap-2">
+            <span className="text-muted-foreground text-sm font-mono">AVG TEMP</span>
+            <span data-testid="text-avg-temp" className="text-3xl font-bold font-mono text-yellow-500">{avgTemp}°C</span>
+          </div>
+          <div className="p-4 border border-primary/20 bg-card/20 rounded-lg flex flex-col items-center justify-center gap-2">
+            <span className="text-muted-foreground text-sm font-mono">AVG VOLTAGE</span>
+            <span data-testid="text-avg-voltage" className="text-3xl font-bold font-mono text-primary">{avgVoltage}V</span>
+          </div>
         </div>
       </div>
     </Layout>
